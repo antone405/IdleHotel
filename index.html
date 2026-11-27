@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FRONT DESK RUSH — 16-Bit Hospitality Arcade</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      margin: 0;
+      background-color: #0f111a;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+    .font-arcade {
+      font-family: 'Press Start 2P', monospace;
+    }
+    #game-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 1024px;
+      aspect-ratio: 16 / 10;
+      max-height: 82vh;
+      border: 4px solid #334155;
+      border-radius: 12px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), 0 0 0 2px #1e293b;
+      overflow: hidden;
+      background: #1a1625;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    /* Subtle CRT scanline overlay */
+    .crt-overlay {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        rgba(18, 16, 16, 0) 50%,
+        rgba(0, 0, 0, 0.22) 50%
+      );
+      background-size: 100% 4px;
+      z-index: 5;
+    }
+    .arcade-btn {
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .arcade-btn:active {
+      transform: translateY(2px);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Main Arcade Frame -->
+  <div id="game-wrapper">
+    <canvas id="gameCanvas" width="960" height="600"></canvas>
+    <div class="crt-overlay"></div>
+
+    <!-- TITLE SCREEN OVERLAY -->
+    <div id="titleScreen" class="absolute inset-0 z-20 flex flex-col items-center justify-between p-4 sm:p-6 bg-slate-950/90 backdrop-blur-sm">
+      <div class="text-center mt-1">
+        <div class="inline-block px-3 py-1 mb-2 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[10px] sm:text-xs font-arcade tracking-wider">
+          16-BIT HOSPITALITY ARCADE
+        </div>
+        <h1 class="font-arcade text-2xl sm:text-4xl md:text-5xl text-amber-400 drop-shadow-[0_4px_0_#92400e] tracking-tight leading-tight">
+          FRONT DESK RUSH
+        </h1>
+        <p class="text-slate-300 text-xs sm:text-sm mt-2">
+          One Button Delivery! Toss towels into glowing doors & slide treats to guests.
+        </p>
+      </div>
+
+      <!-- Simplified 3-Step Visual Guide -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 w-full max-w-3xl my-2">
+        <div class="bg-slate-900/90 border-2 border-sky-500/50 rounded-lg p-3 flex items-center gap-3">
+          <div class="w-10 h-10 rounded bg-sky-950 border border-sky-400 flex items-center justify-center shrink-0 text-xl">🚪</div>
+          <div>
+            <div class="font-arcade text-[10px] text-sky-300">GLOWING DOORS</div>
+            <p class="text-[11px] text-slate-300 leading-snug mt-0.5">Press <b class="text-white">SPACE</b> near any glowing open door to toss a towel inside!</p>
+          </div>
+        </div>
+        <div class="bg-slate-900/90 border-2 border-amber-500/50 rounded-lg p-3 flex items-center gap-3">
+          <div class="w-10 h-10 rounded bg-amber-950 border border-amber-400 flex items-center justify-center shrink-0 text-xl">🍪</div>
+          <div>
+            <div class="font-arcade text-[10px] text-amber-300">HALLWAY GUESTS</div>
+            <p class="text-[11px] text-slate-300 leading-snug mt-0.5">Press <b class="text-white">SPACE</b> in a lane to slide cookies & keycards to guests!</p>
+          </div>
+        </div>
+        <div class="bg-slate-900/90 border-2 border-emerald-500/50 rounded-lg p-3 flex items-center gap-3">
+          <div class="w-10 h-10 rounded bg-emerald-950 border border-emerald-400 flex items-center justify-center shrink-0 text-xl">🧺</div>
+          <div>
+            <div class="font-arcade text-[10px] text-emerald-300">AUTO-REFILL STACK</div>
+            <p class="text-[11px] text-slate-300 leading-snug mt-0.5">Your cart auto-recharges! Pass green <b class="text-emerald-300">RESTOCK</b> closets in any lane for a full refill + bonus!</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls & High Scores Split -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 w-full max-w-3xl">
+        <div class="bg-slate-900/80 border border-slate-700 rounded-lg p-3.5 text-xs text-slate-300 flex flex-col justify-center space-y-2">
+          <div class="font-arcade text-[10px] text-emerald-400 mb-1">ULTRA-SIMPLE CONTROLS</div>
+          <div class="font-arcade text-[11px] text-white leading-relaxed">
+            ↑/↓ Move Lanes • SPACE Toss/Slide • ESC Boss Key
+          </div>
+          <div class="text-[11px] text-slate-400 pt-1">
+            (Optional: <span class="text-slate-200">←/→</span> adjust cart pace • <span class="text-slate-200">M</span> mute audio • Click/Tap canvas to toss)
+          </div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-700 rounded-lg p-3">
+          <div class="font-arcade text-[10px] text-amber-400 mb-2 flex justify-between">
+            <span>EMPLOYEE OF THE MONTH</span>
+            <span>SCORE</span>
+          </div>
+          <div id="highScoreList" class="space-y-1 font-arcade text-[10px] text-slate-200">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Start Action -->
+      <div class="flex items-center gap-4 mb-1">
+        <button id="startBtn" class="arcade-btn font-arcade text-sm sm:text-base px-6 py-3.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shadow-[0_4px_0_#065f46] cursor-pointer">
+          ▶ CLOCK IN (START SHIFT)
+        </button>
+        <button id="muteTitleBtn" class="arcade-btn px-3.5 py-3.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-arcade cursor-pointer" title="Toggle Sound">
+          🔊 SFX: ON
+        </button>
+      </div>
+    </div>
+
+    <!-- BOSS KEY / PAUSE OVERLAY (Looks like an innocuous hotel checklist!) -->
+    <div id="bossOverlay" class="hidden absolute inset-0 z-30 bg-slate-100 text-slate-800 p-6 sm:p-8 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between border-b-2 border-slate-300 pb-3">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-700">Grand Meridian Hotel — Property Management System</span>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-900">PM Shift Front Desk Operations Checklist</h2>
+          </div>
+          <span class="px-3 py-1 bg-emerald-100 text-emerald-800 text-xs font-semibold rounded-full border border-emerald-300">
+            Shift Active • Terminal #02
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5 text-sm">
+          <div class="bg-white p-4 rounded-lg border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-700 mb-2 border-b pb-1">Arrival & Departure Audit</h3>
+            <ul class="space-y-2 text-slate-600">
+              <li class="flex items-center gap-2"><input type="checkbox" checked readonly class="accent-blue-600"> Verify VIP amenity placements (Floors 2–4)</li>
+              <li class="flex items-center gap-2"><input type="checkbox" checked readonly class="accent-blue-600"> Re-encode magnetic keycard batch #409</li>
+              <li class="flex items-center gap-2"><input type="checkbox" readonly class="accent-blue-600"> Balance bell desk luggage tag log</li>
+              <li class="flex items-center gap-2"><input type="checkbox" readonly class="accent-blue-600"> Confirm late checkout requests prior to 18:00</li>
+            </ul>
+          </div>
+          <div class="bg-white p-4 rounded-lg border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-700 mb-2 border-b pb-1">Housekeeping & Engineering Dispatch</h3>
+            <ul class="space-y-2 text-slate-600">
+              <li class="flex items-center gap-2"><input type="checkbox" checked readonly class="accent-blue-600"> Restock 2nd floor linen & towel closet</li>
+              <li class="flex items-center gap-2"><input type="checkbox" readonly class="accent-blue-600"> Clear ice machine alcove caution signage</li>
+              <li class="flex items-center gap-2"><input type="checkbox" readonly class="accent-blue-600"> Refresh lobby complimentary cookie tray</li>
+              <li class="flex items-center gap-2"><input type="checkbox" readonly class="accent-blue-600"> Youth tournament quiet-hours courtesy reminder</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between bg-slate-200/80 p-4 rounded-lg border border-slate-300">
+        <div class="text-xs text-slate-600">
+          <strong>Shift paused safely.</strong> Press <kbd class="px-1.5 py-0.5 bg-white border rounded shadow-xs font-mono">ESC</kbd> or <kbd class="px-1.5 py-0.5 bg-white border rounded shadow-xs font-mono">P</kbd> when the lobby is clear.
+        </div>
+        <button id="resumeBtn" class="px-4 py-2 bg-blue-700 hover:bg-blue-600 text-white text-xs font-semibold rounded shadow cursor-pointer">
+          Resume Shift (Return to Game)
+        </button>
+      </div>
+    </div>
+
+    <!-- GAME OVER / SHIFT REVIEW OVERLAY -->
+    <div id="gameOverScreen" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center p-6 bg-slate-950/90 backdrop-blur-sm text-center">
+      <div class="px-3 py-1 rounded bg-rose-500/20 border border-rose-500/50 text-rose-300 font-arcade text-xs mb-3">
+        SHIFT TERMINATED — CORPORATE REVIEW
+      </div>
+      <h2 class="font-arcade text-2xl sm:text-4xl text-white mb-2">0 STARS ON TRIPADVISOR</h2>
+      <p id="gameOverReason" class="text-slate-300 text-sm mb-5 max-w-md">
+        Too many guests waited for towels and the General Manager stepped in!
+      </p>
+
+      <div class="bg-slate-900 border-2 border-amber-500/60 rounded-xl p-5 w-full max-w-md mb-5">
+        <div class="text-xs text-slate-400 font-arcade mb-1">FINAL SHIFT SCORE</div>
+        <div id="finalScoreDisplay" class="font-arcade text-3xl text-amber-400 mb-2">0</div>
+        <div id="finalRankDisplay" class="inline-block px-3 py-1 rounded bg-amber-500/20 text-amber-300 font-arcade text-xs">
+          RANK: FRONT DESK TRAINEE
+        </div>
+
+        <!-- Initials entry if high score -->
+        <div id="newHighScoreBox" class="hidden mt-4 pt-4 border-t border-slate-800">
+          <div class="font-arcade text-[10px] text-emerald-400 mb-2">NEW TOP 5 RECORD! ENTER INITIALS:</div>
+          <div class="flex items-center justify-center gap-2">
+            <input id="initialsInput" type="text" maxlength="3" value="AAA" class="w-24 text-center uppercase font-arcade text-lg bg-slate-800 border-2 border-emerald-400 rounded py-1.5 text-white focus:outline-none" />
+            <button id="saveScoreBtn" class="arcade-btn font-arcade text-xs px-3 py-2.5 bg-emerald-500 text-slate-950 rounded font-bold cursor-pointer">
+              SAVE
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <button id="restartBtn" class="arcade-btn font-arcade text-sm px-6 py-3.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold shadow-[0_4px_0_#92400e] cursor-pointer">
+        ↻ WORK ANOTHER SHIFT
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile / Desk Quick Action Bar below Canvas -->
+  <div class="w-full max-w-4xl px-3 mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div class="font-arcade text-[10px] text-slate-400">
+      ↑/↓ MOVE LANES • SPACE TOSS/SLIDE • ESC BOSS KEY
+    </div>
+
+    <!-- Touch / Click Controls for Mouse or Tablet Play -->
+    <div class="flex items-center gap-2">
+      <button id="btnUp" class="arcade-btn px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-arcade text-xs text-white cursor-pointer">▲</button>
+      <button id="btnDown" class="arcade-btn px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-arcade text-xs text-white cursor-pointer">▼</button>
+      <button id="btnThrow" class="arcade-btn px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 border border-emerald-400 font-arcade text-[10px] text-white cursor-pointer">
+        TOSS / SLIDE [SPACE]
+      </button>
+      <button id="btnBoss" class="arcade-btn px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-arcade text-[10px] text-amber-300 cursor-pointer" title="Boss Key">
+        📋 BOSS [ESC]
+      </button>
+      <button id="btnMute" class="arcade-btn px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs cursor-pointer" title="Mute/Unmute (M)">
+        🔊
+      </button>
+    </div>
+  </div>
+
+<script>
+/**
+ * FRONT DESK RUSH — 16-Bit Hospitality Arcade
+ * Simplified Single-Button Delivery Loop:
+ * One universal Hospitality Supply stack with smart context-sensitive
+ * Paperboy doorway tosses & Tapper carpet lane slides.
+ */
+
+// ==========================================
+// 1. RETRO CHIPTUNE WEB AUDIO SYNTHESIZER
+// ==========================================
+class SoundFX {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioContext();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  throwItem(actionType) {
+    if (actionType === 'TOWEL') {
+      // Towel arc whoosh
+      this.playTone(290, 'triangle', 0.16, 0.14, 540);
+    } else {
+      // Cookie / Keycard Tapper slide
+      this.playTone(460, 'sine', 0.16, 0.14, 280);
+    }
+  }
+
+  playTone(freq, type, duration, vol = 0.12, slideFreq = null) {
+    if (this.muted) return;
+    this.init();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideFreq) {
+      osc.frequency.exponentialRampToValueAtTime(slideFreq, now + duration);
+    }
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  deliverSuccess(combo = 1) {
+    const base = 523.25 + Math.min(combo, 8) * 40; // C5 rising with combo
+    this.playTone(base, 'square', 0.09, 0.11);
+    setTimeout(() => this.playTone(base * 1.25, 'square', 0.14, 0.11), 70);
+  }
+
+  restock() {
+    // Classic arcade refill arpeggio
+    const notes = [440, 554.37, 659.25, 880];
+    notes.forEach((n, idx) => {
+      setTimeout(() => this.playTone(n, 'triangle', 0.1, 0.14), idx * 55);
+    });
+  }
+
+  glassBreak() {
+    this.playTone(180, 'sawtooth', 0.22, 0.15, 55);
+  }
+
+  bumpStun() {
+    this.playTone(150, 'square', 0.25, 0.15, 70);
+  }
+
+  shiftUp() {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, idx) => {
+      setTimeout(() => this.playTone(n, 'square', 0.14, 0.12), idx * 90);
+    });
+  }
+
+  emptyClick() {
+    this.playTone(140, 'triangle', 0.06, 0.1, 100);
+  }
+}
+
+const sfx = new SoundFX();
+
+// ==========================================
+// 2. GAME CONSTANTS & SHIFT CONFIGURATION
+// ==========================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const W = 960;
+const H = 600;
+
+// Hallway vertical geometry (angled 3/4 corridor)
+const HUD_HEIGHT = 76;
+const TOP_WALL_Y = 76;
+const TOP_WALL_H = 128;      // Odd doors + Supply Closets
+const CARPET_TOP = 204;
+const CARPET_BOTTOM = 468;
+const BOT_WALL_Y = 468;
+const BOT_WALL_H = 132;      // Even doors + Sconces
+
+// 4 Carpet Lanes for vertical dodging & Tapper slides
+const LANES = [232, 294, 356, 418];
+
+// Shift Levels (~40% slower, relaxed & readable pacing)
+const SHIFTS = [
+  { day: 1, title: "MON: 3PM CHECK-IN", speed: 130, spawnRate: 0.75, badge: "#38bdf8" },
+  { day: 2, title: "WED: HOUSEKEEPING", speed: 150, spawnRate: 0.9,  badge: "#34d399" },
+  { day: 3, title: "FRI: TOURNAMENT",   speed: 170, spawnRate: 1.05, badge: "#fbbf24" },
+  { day: 4, title: "SAT: WEDDING BLOCK",speed: 190, spawnRate: 1.2,  badge: "#f472b6" },
+  { day: 5, title: "SUN: CHECKOUT",     speed: 210, spawnRate: 1.35, badge: "#fb7185" }
+];
+
+const QUICK_QUESTIONS = [
+  "Where's the ice machine?",
+  "Can I get a 4pm checkout?",
+  "What's the Wi-Fi password?",
+  "Is breakfast still open?",
+  "My keycard stopped working!",
+  "Do you validate parking?"
+];
+
+const DEFAULT_HIGH_SCORES = [
+  { name: "GMS", score: 4500, rank: "HOSPITALITY LEGEND" },
+  { name: "FOM", score: 3200, rank: "FRONT OFFICE MGR" },
+  { name: "AUD", score: 2100, rank: "NIGHT AUDITOR" },
+  { name: "BEL", score: 1200, rank: "BELL CAPTAIN" },
+  { name: "NEW", score: 600, rank: "DESK TRAINEE" }
+];
+
+// ==========================================
+// 3. GAME STATE & PERSISTENCE
+// ==========================================
+let gameState = 'TITLE'; // TITLE, PLAYING, PAUSED, GAMEOVER
+let lastTime = 0;
+
+let state = {
+  score: 0,
+  combo: 0,
+  stars: 5.0,          // 0.0 to 5.0
+  distance: 0,
+  shiftIndex: 0,
+  shiftBannerTimer: 0,
+  nextDoorX: 360,
+  doorCounter: 1,
+  roomsSinceCloset: 0,
+  supplies: 12,        // Universal Hospitality Supply stack (max 12)
+  maxSupplies: 12,
+  supplyRegenTimer: 0, // Passive auto-restock timer
+  player: {
+    x: 165,
+    lane: 1,
+    y: LANES[1],
+    targetY: LANES[1],
+    speedMod: 0,
+    stunTimer: 0,
+    stunQuote: "",
+    invulnTimer: 0,
+    wheelPhase: 0,
+    restockFlash: 0
+  },
+  doors: [],
+  sconces: [],
+  obstacles: [],
+  guests: [],
+  projectiles: [],
+  floatingTexts: [],
+  particles: []
+};
+
+function getRankTitle(score) {
+  if (score >= 4500) return "HOSPITALITY LEGEND";
+  if (score >= 3000) return "FRONT OFFICE MGR";
+  if (score >= 1800) return "NIGHT AUDITOR";
+  if (score >= 900)  return "BELL CAPTAIN";
+  return "FRONT DESK TRAINEE";
+}
+
+function loadHighScores() {
+  try {
+    const raw = localStorage.getItem('frontDeskRushScores');
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return [...DEFAULT_HIGH_SCORES];
+}
+
+function saveHighScore(name, score) {
+  const scores = loadHighScores();
+  scores.push({
+    name: (name || 'AAA').toUpperCase().slice(0, 3),
+    score: Math.floor(score),
+    rank: getRankTitle(score)
+  });
+  scores.sort((a, b) => b.score - a.score);
+  const top5 = scores.slice(0, 5);
+  try {
+    localStorage.setItem('frontDeskRushScores', JSON.stringify(top5));
+  } catch (e) {}
+  renderHighScores();
+}
+
+function renderHighScores() {
+  const list = document.getElementById('highScoreList');
+  const scores = loadHighScores();
+  list.innerHTML = scores.map((s, i) => `
+    <div class="flex justify-between items-center py-0.5 border-b border-slate-800/80 last:border-0">
+      <span><span class="text-amber-400">${i + 1}.</span> ${s.name} <span class="text-slate-400 text-[8px]">(${s.rank})</span></span>
+      <span class="text-emerald-300">${s.score}</span>
+    </div>
+  `).join('');
+}
+
+// ==========================================
+// 4. LEVEL GENERATION & ENTITY SPAWNING
+// ==========================================
+function resetGame() {
+  state = {
+    score: 0,
+    combo: 0,
+    stars: 5.0,
+    distance: 0,
+    shiftIndex: 0,
+    shiftBannerTimer: 2.5,
+    nextDoorX: 340,
+    doorCounter: 1,
+    roomsSinceCloset: 0,
+    supplies: 12,
+    maxSupplies: 12,
+    supplyRegenTimer: 0,
+    player: {
+      x: 165,
+      lane: 1,
+      y: LANES[1],
+      targetY: LANES[1],
+      speedMod: 0,
+      stunTimer: 0,
+      stunQuote: "",
+      invulnTimer: 0,
+      wheelPhase: 0,
+      restockFlash: 0
+    },
+    doors: [],
+    sconces: [],
+    obstacles: [],
+    guests: [],
+    projectiles: [],
+    floatingTexts: [],
+    particles: []
+  };
+
+  // Pre-populate initial corridor segment
+  for (let i = 0; i < 5; i++) {
+    spawnCorridorSegment();
+  }
+}
+
+function spawnCorridorSegment() {
+  const x = state.nextDoorX;
+  const floorNum = 2 + state.shiftIndex;
+  const oddRoom = floorNum * 100 + (state.doorCounter * 2 - 1);
+  const evenRoom = floorNum * 100 + (state.doorCounter * 2);
+
+  state.roomsSinceCloset++;
+  const isCloset = state.roomsSinceCloset >= 7;
+  if (isCloset) state.roomsSinceCloset = 0;
+
+  // Alternate clean, readable requests between top and bottom doors
+  const difficulty = SHIFTS[state.shiftIndex].spawnRate;
+  const topNeedsService = !isCloset && Math.random() < Math.min(0.45 + difficulty * 0.08, 0.65);
+  const botNeedsService = !topNeedsService && Math.random() < Math.min(0.45 + difficulty * 0.08, 0.65);
+
+  // Top Wall Entity (Open Towel Door OR Green Supply Closet)
+  state.doors.push({
+    x,
+    wall: 'TOP',
+    roomNum: isCloset ? 'SUPPLY' : oddRoom,
+    isCloset,
+    isOpen: topNeedsService,
+    satisfied: false,
+    missed: false,
+    restocked: false
+  });
+
+  // Bottom Wall Entity (Even Room Door)
+  state.doors.push({
+    x: x + 120,
+    wall: 'BOT',
+    roomNum: evenRoom,
+    isCloset: false,
+    isOpen: botNeedsService,
+    satisfied: false,
+    missed: false
+  });
+
+  // Wall Sconces between doors
+  state.sconces.push({
+    x: x - 55,
+    wall: 'TOP',
+    broken: false
+  });
+  state.sconces.push({
+    x: x + 30,
+    wall: 'BOT',
+    broken: false
+  });
+
+  // Spawn at most ONE clean hallway obstacle or guest per segment for uncluttered readability
+  if (state.doorCounter > 1 && Math.random() < 0.72) {
+    const roll = Math.random();
+    const lane = Math.floor(Math.random() * 4);
+
+    if (roll < 0.28) {
+      // Stray Luggage Suitcase
+      state.obstacles.push({
+        type: 'LUGGAGE',
+        x: x + 70,
+        lane,
+        y: LANES[lane],
+        color: Math.random() < 0.5 ? '#dc2626' : '#2563eb'
+      });
+    } else if (roll < 0.48) {
+      // Housekeeping Cart + Wet Floor Cone
+      state.obstacles.push({
+        type: 'HK_CART',
+        x: x + 80,
+        lane,
+        y: LANES[lane]
+      });
+    } else if (roll < 0.72) {
+      // Angry Stomping Guest (Slide treat down lane to pacify!)
+      state.guests.push({
+        type: 'ANGRY',
+        x: x + 170,
+        lane,
+        y: LANES[lane],
+        vx: -42 - state.shiftIndex * 8,
+        pacified: false,
+        bobPhase: 0
+      });
+    } else if (roll < 0.88) {
+      // Locked-Out Bathrobe Guest standing in a lane (Slide treat/keycard to help!)
+      state.guests.push({
+        type: 'LOCKED_OUT',
+        x: x + 150,
+        lane,
+        y: LANES[lane],
+        vx: 0,
+        pacified: false,
+        bobPhase: Math.random() * 6
+      });
+    } else {
+      // "Quick Question" Guest or Tournament Kid
+      const isKid = state.shiftIndex >= 2 && Math.random() < 0.5;
+      state.guests.push({
+        type: isKid ? 'KID' : 'QUESTION',
+        x: x + 160,
+        lane,
+        y: LANES[lane],
+        vx: isKid ? -80 : -24,
+        vyDir: Math.random() < 0.5 ? 1 : -1,
+        laneTimer: 1.6,
+        bobPhase: 0
+      });
+    }
+  }
+
+  state.doorCounter++;
+  state.nextDoorX += 265;
+}
+
+// ==========================================
+// 5. PLAYER ACTIONS & SINGLE-BUTTON SMART THROW
+// ==========================================
+function moveLane(delta) {
+  if (gameState !== 'PLAYING' || state.player.stunTimer > 0) return;
+  const next = Math.max(0, Math.min(LANES.length - 1, state.player.lane + delta));
+  state.player.lane = next;
+  state.player.targetY = LANES[next];
+}
+
+function findTargetOpenDoor(px, preferredWall = null) {
+  let bestDoor = null;
+  let bestDist = 240; // Generous horizontal reach window
+  for (const d of state.doors) {
+    if (d.isOpen && !d.satisfied) {
+      if (preferredWall && d.wall !== preferredWall) continue;
+      const doorCenter = d.x + 38;
+      const dist = Math.abs(doorCenter - px);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestDoor = d;
+      }
+    }
+  }
+  return bestDoor;
+}
+
+function hasIncomingLaneGuest(px, lane) {
+  for (const g of state.guests) {
+    if ((g.type === 'ANGRY' || g.type === 'LOCKED_OUT') && !g.pacified) {
+      if (g.lane === lane && g.x >= px - 20 && g.x <= W + 40) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function performUniversalAction(forcedWall = null) {
+  if (gameState !== 'PLAYING') return;
+  if (state.player.stunTimer > 0) return;
+
+  if (state.supplies <= 0) {
+    sfx.emptyClick();
+    addFloatingText(state.player.x, state.player.y - 38, "OUT OF SUPPLIES! HIT RESTOCK!", "#f87171");
+    return;
+  }
+
+  const px = state.player.x + 24;
+  const py = state.player.y - 6;
+
+  // Determine smart context:
+  // 1. If player clicked directly on top/bottom wall, honor that wall.
+  // 2. Otherwise, check if near a TOP open door (when in lanes 0 or 1) or BOTTOM open door (when in lanes 2 or 3).
+  let targetDoor = null;
+  if (forcedWall) {
+    targetDoor = findTargetOpenDoor(px, forcedWall);
+  } else {
+    const wallSide = state.player.lane <= 1 ? 'TOP' : 'BOT';
+    targetDoor = findTargetOpenDoor(px, wallSide);
+  }
+
+  const guestInLane = !forcedWall && hasIncomingLaneGuest(px, state.player.lane);
+
+  // If BOTH an open door and an approaching/locked-out guest are present, fire BOTH at once!
+  if ((forcedWall || targetDoor) && guestInLane) {
+    state.supplies--;
+    const wall = forcedWall || targetDoor.wall;
+    const dirY = wall === 'TOP' ? -1 : 1;
+    sfx.throwItem('TOWEL');
+
+    let vx = 60;
+    if (targetDoor) {
+      const flightTime = Math.abs((wall === 'TOP' ? TOP_WALL_Y + TOP_WALL_H - 12 : BOT_WALL_Y + 12) - py) / 360;
+      vx = ((targetDoor.x + 38) - px) / Math.max(0.2, flightTime);
+    }
+
+    state.projectiles.push({
+      type: 'TOWEL',
+      x: px,
+      y: py,
+      vx,
+      vy: dirY * 360,
+      targetWall: wall,
+      spin: 0,
+      life: 1.3
+    });
+
+    state.projectiles.push({
+      type: 'TREAT',
+      x: px,
+      y: state.player.y + 2,
+      vx: 380,
+      vy: 0,
+      lane: state.player.lane,
+      spin: 0,
+      life: 1.8
+    });
+    return;
+  }
+
+  state.supplies--;
+
+  if (forcedWall || targetDoor) {
+    const wall = forcedWall || targetDoor.wall;
+    const dirY = wall === 'TOP' ? -1 : 1;
+    sfx.throwItem('TOWEL');
+
+    // Aim cleanly toward the target door center if one is nearby
+    let vx = 60;
+    if (targetDoor) {
+      const flightTime = Math.abs((wall === 'TOP' ? TOP_WALL_Y + TOP_WALL_H - 12 : BOT_WALL_Y + 12) - py) / 360;
+      vx = ((targetDoor.x + 38) - px) / Math.max(0.2, flightTime);
+    }
+
+    state.projectiles.push({
+      type: 'TOWEL',
+      x: px,
+      y: py,
+      vx,
+      vy: dirY * 360,
+      targetWall: wall,
+      spin: 0,
+      life: 1.3
+    });
+  } else {
+    // Hallway action: Tapper-style slide straight down the current carpet lane!
+    sfx.throwItem('SLIDE');
+    state.projectiles.push({
+      type: 'TREAT',
+      x: px,
+      y: state.player.y + 2,
+      vx: 380,
+      vy: 0,
+      lane: state.player.lane,
+      spin: 0,
+      life: 1.8
+    });
+  }
+}
+
+function addFloatingText(x, y, text, color = '#fbbf24') {
+  state.floatingTexts.push({
+    x,
+    y,
+    text,
+    color,
+    life: 1.15
+  });
+}
+
+function spawnParticles(x, y, color, count = 10) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 40 + Math.random() * 130;
+    state.particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      color,
+      size: 3 + Math.random() * 4,
+      life: 0.45 + Math.random() * 0.3
+    });
+  }
+}
+
+// ==========================================
+// 6. MAIN UPDATE LOOP
+// ==========================================
+const keys = {};
+
+function update(dt) {
+  if (gameState !== 'PLAYING') return;
+
+  // Handle continuous speed adjustment (Left/Right)
+  if (keys['ArrowRight'] || keys['KeyD']) {
+    state.player.speedMod = 110;
+  } else if (keys['ArrowLeft'] || keys['KeyA']) {
+    state.player.speedMod = -85;
+  } else {
+    state.player.speedMod = 0;
+  }
+
+  // Player stun recovery
+  if (state.player.stunTimer > 0) {
+    state.player.stunTimer -= dt;
+  }
+  if (state.player.invulnTimer > 0) {
+    state.player.invulnTimer -= dt;
+  }
+  if (state.player.restockFlash > 0) {
+    state.player.restockFlash -= dt;
+  }
+  if (state.shiftBannerTimer > 0) {
+    state.shiftBannerTimer -= dt;
+  }
+
+  // Scroll speed (~40% slower overall, slows gently when stunned)
+  const baseSpeed = SHIFTS[state.shiftIndex].speed;
+  const scrollSpeed = state.player.stunTimer > 0
+    ? 35
+    : Math.max(85, baseSpeed + state.player.speedMod);
+
+  const dx = scrollSpeed * dt;
+  state.distance += dx;
+  state.player.wheelPhase += dx * 0.08;
+
+  // Smooth vertical lane interpolation
+  state.player.y += (state.player.targetY - state.player.y) * Math.min(1, dt * 16);
+
+  // Passive Auto-Restock: automatically replenishes 1 supply every 2.2 seconds
+  if (state.supplies < state.maxSupplies) {
+    state.supplyRegenTimer += dt;
+    if (state.supplyRegenTimer >= 2.2) {
+      state.supplyRegenTimer = 0;
+      state.supplies++;
+    }
+  } else {
+    state.supplyRegenTimer = 0;
+  }
+
+  // Check Shift Progression every 3,200 px
+  const targetShift = Math.min(SHIFTS.length - 1, Math.floor(state.distance / 3200));
+  if (targetShift > state.shiftIndex) {
+    state.shiftIndex = targetShift;
+    state.shiftBannerTimer = 2.6;
+    state.stars = Math.min(5.0, state.stars + 0.5);
+    sfx.shiftUp();
+    addFloatingText(W / 2, H / 2 - 40, `SHIFT UP! ${SHIFTS[state.shiftIndex].title}`, "#34d399");
+  }
+
+  // Spawn new corridor segments ahead
+  state.nextDoorX -= dx;
+  while (state.nextDoorX < W + 280) {
+    spawnCorridorSegment();
+  }
+
+  // Update Doors & Supply Closets
+  for (const d of state.doors) {
+    d.x -= dx;
+
+    // Effortless Supply Closet Magnet-Restock: passing a RESTOCK closet in ANY lane instantly refills & awards +100!
+    if (d.isCloset && !d.restocked) {
+      if (Math.abs((d.x + 38) - state.player.x) < 74) {
+        d.restocked = true;
+        state.supplies = state.maxSupplies;
+        state.supplyRegenTimer = 0;
+        state.player.restockFlash = 0.85;
+        state.score += 100;
+        sfx.restock();
+        spawnParticles(state.player.x, state.player.y - 20, '#34d399', 18);
+        addFloatingText(state.player.x, state.player.y - 45, "FULL REFILL +100!", "#34d399");
+      }
+    }
+
+    // Check if an unfulfilled open door scrolled completely off-screen
+    if (d.isOpen && !d.satisfied && !d.missed && d.x < -80) {
+      d.missed = true;
+      state.combo = 0;
+      state.stars = Math.max(0, state.stars - 0.25);
+      addFloatingText(85, d.wall === 'TOP' ? 160 : 510, "MISSED ROOM!", "#fb7185");
+    }
+  }
+  state.doors = state.doors.filter(d => d.x > -140);
+
+  // Update Wall Sconces
+  for (const s of state.sconces) {
+    s.x -= dx;
+  }
+  state.sconces = state.sconces.filter(s => s.x > -100);
+
+  // Update Obstacles & Collision with Player
+  for (const obs of state.obstacles) {
+    obs.x -= dx;
+    if (state.player.invulnTimer <= 0 && state.player.stunTimer <= 0) {
+      if (obs.lane === state.player.lane && Math.abs(obs.x - state.player.x) < 30) {
+        triggerPlayerStun(obs.type === 'HK_CART' ? "Watch the cart!" : "Loose suitcase!");
+      }
+    }
+  }
+  state.obstacles = state.obstacles.filter(o => o.x > -100);
+
+  // Update Guests (Angry Stompers, Locked-Out Bathrobe Guests, Quick-Questioners, Kids)
+  for (const g of state.guests) {
+    g.bobPhase += dt * 8;
+    g.x -= dx;
+
+    if ((g.type === 'ANGRY' || g.type === 'LOCKED_OUT') && !g.pacified) {
+      g.x += (g.vx || 0) * dt;
+      if (state.player.invulnTimer <= 0 && state.player.stunTimer <= 0) {
+        if (g.lane === state.player.lane && Math.abs(g.x - state.player.x) < 30) {
+          g.pacified = true;
+          state.stars = Math.max(0, state.stars - 0.35);
+          triggerPlayerStun(g.type === 'LOCKED_OUT' ? "I'm locked out!" : "Where's my cookie?!");
+        }
+      }
+    } else if (g.type === 'QUESTION' || g.type === 'KID') {
+      g.x += g.vx * dt;
+      g.laneTimer -= dt;
+      if (g.laneTimer <= 0) {
+        g.laneTimer = g.type === 'KID' ? 0.9 : 1.6;
+        g.lane = Math.max(0, Math.min(3, g.lane + g.vyDir));
+        if (g.lane === 0 || g.lane === 3) g.vyDir *= -1;
+      }
+      g.y += (LANES[g.lane] - g.y) * Math.min(1, dt * 7);
+
+      if (state.player.invulnTimer <= 0 && state.player.stunTimer <= 0) {
+        if (Math.abs(g.y - state.player.y) < 24 && Math.abs(g.x - state.player.x) < 28) {
+          if (g.type === 'KID') {
+            triggerPlayerStun("Slow down, kids!");
+          } else {
+            const q = QUICK_QUESTIONS[Math.floor(Math.random() * QUICK_QUESTIONS.length)];
+            triggerPlayerStun(q);
+          }
+        }
+      }
+    }
+  }
+  state.guests = state.guests.filter(g => g.x > -120);
+
+  // Update Projectiles & Delivery Collisions
+  for (const p of state.projectiles) {
+    p.life -= dt;
+    p.spin += dt * 12;
+    if (p.type === 'TOWEL') {
+      p.x += p.vx * dt;
+    } else {
+      p.x += (p.vx - scrollSpeed * 0.25) * dt;
+    }
+    p.y += p.vy * dt;
+
+    if (p.type === 'TOWEL') {
+      const hitTop = p.targetWall === 'TOP' && p.y <= TOP_WALL_Y + TOP_WALL_H - 12;
+      const hitBot = p.targetWall === 'BOT' && p.y >= BOT_WALL_Y + 12;
+
+      if (hitTop || hitBot) {
+        p.life = 0;
+        let delivered = false;
+
+        for (const d of state.doors) {
+          if (d.wall === p.targetWall && d.isOpen && !d.satisfied) {
+            if (Math.abs((d.x + 38) - p.x) < 58) {
+              d.satisfied = true;
+              delivered = true;
+              rewardDelivery(d.x + 38, p.y, "TOWEL DELIVERED!");
+              break;
+            }
+          }
+        }
+
+        if (!delivered) {
+          let hitSconce = false;
+          for (const s of state.sconces) {
+            if (s.wall === p.targetWall && !s.broken && Math.abs(s.x - p.x) < 32) {
+              s.broken = true;
+              hitSconce = true;
+              state.score = Math.max(0, state.score - 50);
+              state.combo = 0;
+              state.stars = Math.max(0, state.stars - 0.2);
+              sfx.glassBreak();
+              spawnParticles(s.x, p.y, '#fde047', 12);
+              addFloatingText(s.x, p.y, "SCONCE BROKEN! -50", "#f87171");
+              break;
+            }
+          }
+          if (!hitSconce) {
+            sfx.emptyClick();
+            spawnParticles(p.x, p.y, '#e2e8f0', 6);
+            addFloatingText(p.x, p.y, "MISSED DOOR!", "#94a3b8");
+          }
+        }
+      }
+    } else if (p.type === 'TREAT') {
+      // Tapper-style slide satisfies BOTH Angry Guests and Locked-Out Guests in the lane!
+      for (const g of state.guests) {
+        if ((g.type === 'ANGRY' || g.type === 'LOCKED_OUT') && !g.pacified) {
+          if (g.lane === p.lane && Math.abs(g.x - p.x) < 42) {
+            g.pacified = true;
+            p.life = 0;
+            const label = g.type === 'LOCKED_OUT' ? "KEYCARD & COOKIE!" : "GUEST HAPPY!";
+            rewardDelivery(g.x, g.y - 24, label);
+            break;
+          }
+        }
+      }
+    }
+  }
+  state.projectiles = state.projectiles.filter(p => p.life > 0 && p.x < W + 80);
+
+  // Update Floating Texts & Particles
+  for (const ft of state.floatingTexts) {
+    ft.y -= 36 * dt;
+    ft.life -= dt;
+  }
+  state.floatingTexts = state.floatingTexts.filter(ft => ft.life > 0);
+
+  for (const pt of state.particles) {
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.life -= dt;
+  }
+  state.particles = state.particles.filter(pt => pt.life > 0);
+
+  // Check Game Over Condition (0 Stars)
+  if (state.stars <= 0) {
+    endGame();
+  }
+}
+
+function rewardDelivery(x, y, label) {
+  state.combo++;
+  const pts = 100 + Math.min(state.combo - 1, 10) * 25;
+  state.score += pts;
+  state.stars = Math.min(5.0, state.stars + 0.25);
+  sfx.deliverSuccess(state.combo);
+  spawnParticles(x, y, '#fbbf24', 14);
+  const comboTag = state.combo > 1 ? ` (${state.combo}x)` : '';
+  addFloatingText(x, y, `+${pts} ${label}${comboTag}`, "#fde047");
+}
+
+function triggerPlayerStun(quote) {
+  state.player.stunTimer = 1.0; // Brief 1-second recovery stun
+  state.player.invulnTimer = 2.0;
+  state.player.stunQuote = quote;
+  state.combo = 0;
+  state.stars = Math.max(0, state.stars - 0.25);
+  sfx.bumpStun();
+  spawnParticles(state.player.x, state.player.y, '#fb7185', 10);
+}
+
+function endGame() {
+  gameState = 'GAMEOVER';
+  const finalScore = Math.floor(state.score);
+  document.getElementById('finalScoreDisplay').textContent = finalScore;
+  document.getElementById('finalRankDisplay').textContent = `RANK: ${getRankTitle(finalScore)}`;
+
+  const scores = loadHighScores();
+  const qualifies = scores.length < 5 || finalScore > scores[scores.length - 1].score;
+  const hsBox = document.getElementById('newHighScoreBox');
+  if (qualifies && finalScore > 0) {
+    hsBox.classList.remove('hidden');
+    document.getElementById('initialsInput').focus();
+  } else {
+    hsBox.classList.add('hidden');
+  }
+
+  document.getElementById('gameOverScreen').classList.remove('hidden');
+}
+
+// ==========================================
+// 7. 16-BIT PIXEL ART PROCEDURAL RENDERER
+// ==========================================
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  // 1. TOP & BOTTOM WALLS (Warm Hotel Wallpaper)
+  ctx.fillStyle = '#3b2838'; // Rich burgundy-plum wallpaper
+  ctx.fillRect(0, TOP_WALL_Y, W, TOP_WALL_H);
+
+  // Wallpaper vertical stripes
+  ctx.fillStyle = '#473043';
+  const stripeOffset = -(state.distance % 32);
+  for (let sx = stripeOffset; sx < W; sx += 32) {
+    ctx.fillRect(sx, TOP_WALL_Y, 12, TOP_WALL_H);
+  }
+  // Crown molding & baseboard
+  ctx.fillStyle = '#d97706';
+  ctx.fillRect(0, TOP_WALL_Y, W, 6);
+  ctx.fillStyle = '#78350f';
+  ctx.fillRect(0, CARPET_TOP - 10, W, 10);
+
+  // 2. HOTEL CARPET RUNNER (Classic retro geometric pattern)
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(0, CARPET_TOP, W, CARPET_BOTTOM - CARPET_TOP);
+
+  // Center patterned carpet runner
+  ctx.fillStyle = '#7f1d1d'; // Deep crimson hotel carpet
+  ctx.fillRect(0, CARPET_TOP + 12, W, CARPET_BOTTOM - CARPET_TOP - 24);
+
+  // Gold carpet border trims
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(0, CARPET_TOP + 12, W, 4);
+  ctx.fillRect(0, CARPET_BOTTOM - 16, W, 4);
+
+  // Repeating retro carpet medallions
+  const tileW = 64;
+  const carpOffset = -(state.distance % tileW);
+  ctx.fillStyle = '#991b1b';
+  for (let cx = carpOffset; cx < W; cx += tileW) {
+    ctx.fillRect(cx + 16, CARPET_TOP + 34, 32, 32);
+    ctx.fillRect(cx + 16, CARPET_TOP + 106, 32, 32);
+    ctx.fillRect(cx + 16, CARPET_TOP + 178, 32, 32);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(cx + 28, CARPET_TOP + 46, 8, 8);
+    ctx.Rect;
+    ctx.fillRect(cx + 28, CARPET_TOP + 118, 8, 8);
+    ctx.fillRect(cx + 28, CARPET_TOP + 190, 8, 8);
+    ctx.fillStyle = '#991b1b';
+  }
+
+  // Subtle lane guide dots
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  for (const ly of LANES) {
+    for (let lx = carpOffset; lx < W; lx += 32) {
+      ctx.fillRect(lx, ly, 12, 2);
+    }
+  }
+
+  // 3. TOP WALL DOORS & SUPPLY CLOSETS
+  for (const d of state.doors) {
+    if (d.wall === 'TOP') drawDoor(d);
+  }
+
+  // 4. TOP WALL SCONCES
+  for (const s of state.sconces) {
+    if (s.wall === 'TOP') drawSconce(s);
+  }
+
+  // 5. SORTED DEPTH ENTITIES IN HALLWAY (Obstacles, Guests, Player)
+  const renderList = [];
+
+  for (const obs of state.obstacles) {
+    renderList.push({ y: obs.y, draw: () => drawObstacle(obs) });
+  }
+  for (const g of state.guests) {
+    renderList.push({ y: g.y, draw: () => drawGuest(g) });
+  }
+  renderList.push({ y: state.player.y, draw: () => drawPlayer() });
+
+  renderList.sort((a, b) => a.y - b.y);
+  for (const item of renderList) {
+    item.draw();
+  }
+
+  // 6. PROJECTILES (Towels, Keycards, Cookies)
+  for (const p of state.projectiles) {
+    drawProjectile(p);
+  }
+
+  // 7. BOTTOM WALL (Angled foreground wall + Even doors)
+  ctx.fillStyle = '#2e1f2b';
+  ctx.fillRect(0, BOT_WALL_Y, W, BOT_WALL_H);
+  ctx.fillStyle = '#78350f';
+  ctx.fillRect(0, BOT_WALL_Y, W, 10);
+
+  for (const d of state.doors) {
+    if (d.wall === 'BOT') drawDoor(d);
+  }
+  for (const s of state.sconces) {
+    if (s.wall === 'BOT') drawSconce(s);
+  }
+
+  // 8. PARTICLES & FLOATING ARCADE CALLOUTS
+  for (const pt of state.particles) {
+    ctx.fillStyle = pt.color;
+    ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+  }
+
+  ctx.font = '12px "Press Start 2P", monospace';
+  ctx.textAlign = 'center';
+  for (const ft of state.floatingTexts) {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillText(ft.text, ft.x + 2, ft.y + 2);
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, ft.x, ft.y);
+  }
+
+  // 9. SHIFT TRANSITION BANNER
+  if (state.shiftBannerTimer > 0) {
+    const shift = SHIFTS[state.shiftIndex];
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fillRect(W / 2 - 240, H / 2 - 42, 480, 74);
+    ctx.strokeStyle = shift.badge;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(W / 2 - 240, H / 2 - 42, 480, 74);
+
+    ctx.font = '16px "Press Start 2P", monospace';
+    ctx.fillStyle = shift.badge;
+    ctx.textAlign = 'center';
+    ctx.fillText(`DAY ${shift.day}: ${shift.title}`, W / 2, H / 2 - 8);
+    ctx.font = '10px "Press Start 2P", monospace';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText("WATCH YOUR STEP & KEEP DELIVERING!", W / 2, H / 2 + 16);
+  }
+
+  // 10. TOP ARCADE HUD BAR
+  drawHUD();
+}
+
+function drawDoor(d) {
+  const dw = 76;
+  const dh = 104;
+  const dy = d.wall === 'TOP' ? CARPET_TOP - dh - 8 : BOT_WALL_Y + 12;
+  const pulse = (Math.sin(performance.now() * 0.008) + 1) * 0.5; // 0 to 1 smooth pulse
+
+  // Glowing Carpet Welcome Mat in front of open target doors!
+  if (d.isOpen && !d.satisfied) {
+    const matY = d.wall === 'TOP' ? CARPET_TOP + 4 : CARPET_BOTTOM - 32;
+    ctx.fillStyle = `rgba(250, 204, 21, ${0.28 + pulse * 0.32})`;
+    ctx.fillRect(d.x - 6, matY, dw + 12, 28);
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(d.x - 6, matY, dw + 12, 28);
+  }
+
+  // Door frame (glows gold when open!)
+  if (d.isOpen && !d.satisfied) {
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(d.x - 6, dy - 6, dw + 12, dh + 8);
+  } else {
+    ctx.fillStyle = d.isCloset ? '#065f46' : '#451a03';
+    ctx.fillRect(d.x - 4, dy - 4, dw + 8, dh + 4);
+  }
+
+  if (d.isCloset) {
+    // Bright Green Housekeeping Supply Closet
+    ctx.fillStyle = d.restocked ? '#047857' : '#10b981';
+    ctx.fillRect(d.x, dy, dw, dh);
+    ctx.fillStyle = '#064e3b';
+    ctx.fillRect(d.x + dw / 2 - 1, dy, 2, dh);
+
+    // Signboard above closet
+    ctx.fillStyle = '#022c22';
+    ctx.fillRect(d.x - 6, dy - 22, dw + 12, 18);
+    ctx.font = '8px "Press Start 2P", monospace';
+    ctx.fillStyle = '#6ee7b7';
+    ctx.textAlign = 'center';
+    ctx.fillText(d.restocked ? "FULL!" : "RESTOCK", d.x + dw / 2, dy - 10);
+
+    // Subtle full-hallway green aura so players know any lane triggers the bonus refill
+    if (!d.restocked) {
+      ctx.fillStyle = `rgba(16, 185, 129, ${0.12 + pulse * 0.12})`;
+      ctx.fillRect(d.x - 10, CARPET_TOP + 4, dw + 20, CARPET_BOTTOM - CARPET_TOP - 8);
+    }
+    return;
+  }
+
+  // Standard Wooden Hotel Door
+  if (d.isOpen && !d.satisfied) {
+    // Bright inviting open doorway!
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(d.x, dy, dw, dh);
+    // Warm golden room interior light
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(d.x + 14, dy + 10, dw - 22, dh - 14);
+    // Door swung open
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(d.x, dy, 12, dh);
+  } else {
+    // Closed wooden door
+    ctx.fillStyle = d.satisfied ? '#15803d' : '#78350f';
+    ctx.fillRect(d.x, dy, dw, dh);
+    ctx.strokeStyle = d.satisfied ? '#166534' : '#451a03';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(d.x + 10, dy + 12, dw - 20, 34);
+    ctx.strokeRect(d.x + 10, dy + 54, dw - 20, 38);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(d.x + dw - 14, dy + 52, 6, 6);
+  }
+
+  // Brass Room Number Plaque
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillRect(d.x + 20, dy - 16, 36, 13);
+  ctx.font = '8px "Press Start 2P", monospace';
+  ctx.fillStyle = '#1e293b';
+  ctx.textAlign = 'center';
+  ctx.fillText(d.roomNum, d.x + dw / 2, dy - 6);
+
+  // Super Obvious Target Cue: Pulsing Pixel Arrow + Bold "+100" Badge
+  if (d.isOpen && !d.satisfied) {
+    const bob = Math.sin(performance.now() * 0.01) * 5;
+    const bx = d.x + dw / 2;
+    const by = d.wall === 'TOP' ? dy + 44 + bob : dy - 34 + bob;
+
+    // Bold "+100" floating badge
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(bx - 28, by - 16, 56, 22);
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(bx - 28, by - 16, 56, 22);
+
+    ctx.font = '9px "Press Start 2P", monospace';
+    ctx.fillStyle = '#fde047';
+    ctx.textAlign = 'center';
+    ctx.fillText('+100', bx, by - 1);
+
+    // Pulsing Pixel Arrow pointing straight into the doorway!
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    if (d.wall === 'TOP') {
+      ctx.moveTo(bx, by - 28);
+      ctx.lineTo(bx - 10, by - 18);
+      ctx.lineTo(bx + 10, by - 18);
+    } else {
+      ctx.moveTo(bx, by + 20);
+      ctx.lineTo(bx - 10, by + 10);
+      ctx.lineTo(bx + 10, by + 10);
+    }
+    ctx.closePath();
+    ctx.fill();
+  } else if (d.satisfied) {
+    ctx.font = '9px "Press Start 2P", monospace';
+    ctx.fillStyle = '#4ade80';
+    ctx.fillText('★ OK!', d.x + dw / 2, dy + 54);
+  }
+}
+
+function drawSconce(s) {
+  const sy = s.wall === 'TOP' ? TOP_WALL_Y + 46 : BOT_WALL_Y + 40;
+  // Brass bracket
+  ctx.fillStyle = '#b45309';
+  ctx.fillRect(s.x - 4, sy, 8, 16);
+
+  if (!s.broken) {
+    // Warm glowing glass shade
+    ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+    ctx.beginPath();
+    ctx.arc(s.x, sy - 4, 18, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(s.x - 7, sy - 12, 14, 12);
+  } else {
+    // Broken jagged glass
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(s.x - 5, sy - 6, 4, 6);
+    ctx.fillRect(s.x + 2, sy - 4, 3, 4);
+  }
+}
+
+function drawObstacle(obs) {
+  if (obs.type === 'LUGGAGE') {
+    // Retro Hard-Shell Suitcase
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(obs.x - 16, obs.y + 10, 32, 8);
+
+    ctx.fillStyle = obs.color;
+    ctx.fillRect(obs.x - 14, obs.y - 14, 28, 24);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(obs.x - 14, obs.y - 14, 28, 24);
+    // Straps & handle
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(obs.x - 8, obs.y - 14, 3, 24);
+    ctx.fillRect(obs.x + 5, obs.y - 14, 3, 24);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(obs.x - 5, obs.y - 20, 10, 6);
+  } else if (obs.type === 'HK_CART') {
+    // Housekeeping Cart + Yellow Wet Floor Cone
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(obs.x - 24, obs.y + 12, 48, 8);
+
+    // Cart body
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(obs.x - 20, obs.y - 22, 36, 32);
+    // Stacked white linens on top
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(obs.x - 16, obs.y - 30, 28, 8);
+    // Yellow Wet Floor A-Frame sign beside it
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(obs.x + 22, obs.y - 12);
+    ctx.lineTo(obs.x + 30, obs.y + 12);
+    ctx.lineTo(obs.x + 14, obs.y + 12);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawGuest(g) {
+  const bob = Math.sin(g.bobPhase) * 2.5;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(g.x - 13, g.y + 12, 26, 8);
+
+  if (g.type === 'LOCKED_OUT') {
+    // Guest in Fluffy White Bathrobe waiting in hallway lane
+    ctx.fillStyle = g.pacified ? '#86efac' : '#f8fafc';
+    ctx.fillRect(g.x - 11, g.y - 18 + bob, 22, 30);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(g.x - 11, g.y - 2 + bob, 22, 4);
+    ctx.fillStyle = '#fed7aa';
+    ctx.fillRect(g.x - 8, g.y - 30 + bob, 16, 12);
+
+    if (!g.pacified) {
+      ctx.font = '8px "Press Start 2P", monospace';
+      ctx.fillStyle = '#fde047';
+      ctx.textAlign = 'center';
+      ctx.fillText('KEY!', g.x, g.y - 36 + bob);
+    }
+  } else if (g.type === 'ANGRY') {
+    // Stomping Angry Guest (Red face, dark suit)
+    ctx.fillStyle = g.pacified ? '#34d399' : '#1e293b';
+    ctx.fillRect(g.x - 12, g.y - 18 + bob, 24, 30);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(g.x - 2, g.y - 14 + bob, 4, 14);
+    ctx.fillStyle = g.pacified ? '#fed7aa' : '#fca5a5';
+    ctx.fillRect(g.x - 8, g.y - 30 + bob, 16, 12);
+
+    if (!g.pacified) {
+      ctx.font = '8px "Press Start 2P", monospace';
+      ctx.fillStyle = '#fb7185';
+      ctx.textAlign = 'center';
+      ctx.fillText('COOKIE!', g.x, g.y - 36 + bob);
+    }
+  } else if (g.type === 'KID') {
+    // Youth Tournament Kid in Jersey
+    ctx.fillStyle = '#3b82f6';
+    ctx.fillRect(g.x - 8, g.y - 10 + bob, 16, 20);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(g.x - 4, g.y - 6 + bob, 8, 8);
+    ctx.fillStyle = '#fed7aa';
+    ctx.fillRect(g.x - 6, g.y - 20 + bob, 12, 10);
+  } else if (g.type === 'QUESTION') {
+    // Guest with a "Quick Question"
+    ctx.fillStyle = '#8b5cf6';
+    ctx.fillRect(g.x - 10, g.y - 16 + bob, 20, 28);
+    ctx.fillStyle = '#fed7aa';
+    ctx.fillRect(g.x - 7, g.y - 28 + bob, 14, 12);
+    ctx.font = '10px "Press Start 2P", monospace';
+    ctx.fillStyle = '#38bdf8';
+    ctx.textAlign = 'center';
+    ctx.fillText('?', g.x, g.y - 34 + bob);
+  }
+}
+
+function drawPlayer() {
+  const p = state.player;
+  // Blink if invulnerable after stun
+  if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 14) % 2 === 0) return;
+
+  const bob = Math.sin(p.wheelPhase) * 1.5;
+
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.fillRect(p.x - 22, p.y + 12, 54, 9);
+
+  // Restock Aura Flash
+  if (p.restockFlash > 0) {
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(p.x - 26, p.y - 36, 62, 52);
+  }
+
+  // Front Desk Associate (Sharp Vest + Nametag)
+  ctx.fillStyle = '#0f172a'; // Slacks
+  ctx.fillRect(p.x - 14, p.y - 2 + bob, 14, 16);
+  ctx.fillStyle = '#0284c7'; // Hospitality vest
+  ctx.fillRect(p.x - 15, p.y - 18 + bob, 16, 16);
+  // Gold nametag
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillRect(p.x - 6, p.y - 14 + bob, 5, 3);
+  // Head & Headset
+  ctx.fillStyle = '#fed7aa';
+  ctx.fillRect(p.x - 13, p.y - 30 + bob, 13, 12);
+  ctx.fillStyle = '#334155'; // Hair
+  ctx.fillRect(p.x - 14, p.y - 33 + bob, 14, 5);
+
+  // Brass Bellhop Utility Cart pushed ahead of player
+  ctx.fillStyle = '#b45309';
+  ctx.fillRect(p.x + 4, p.y - 8, 28, 18);
+  // Brass cage rails
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(p.x + 6, p.y - 26, 24, 18);
+
+  // Visual Hospitality Supply Stack on the Cart!
+  const visibleTowels = Math.ceil(state.supplies / 2);
+  for (let i = 0; i < visibleTowels; i++) {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(p.x + 8, p.y - 13 - i * 4, 11, 3);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(p.x + 8, p.y - 12 - i * 4, 11, 1);
+  }
+  if (state.supplies > 0) {
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(p.x + 21, p.y - 14, 7, 5);
+  }
+
+  // Cart Wheels
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(p.x + 6, p.y + 10, 7, 6);
+  ctx.fillRect(p.x + 23, p.y + 10, 7, 6);
+
+  // Stun Dialogue Bubble ("Where's the ice machine?")
+  if (p.stunTimer > 0) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(p.x - 40, p.y - 68, 220, 26);
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(p.x - 40, p.y - 68, 220, 26);
+    ctx.font = '8px "Press Start 2P", monospace';
+    ctx.fillStyle = '#b91c1c';
+    ctx.textAlign = 'left';
+    ctx.fillText(p.stunQuote, p.x - 32, p.y - 51);
+  }
+}
+
+function drawProjectile(p) {
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  if (p.type === 'TOWEL') {
+    ctx.rotate(p.spin);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-11, -8, 22, 16);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(-11, -8, 22, 16);
+  } else if (p.type === 'TREAT') {
+    // Golden plate carrying a warm cookie & keycard!
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(0, 2, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath();
+    ctx.arc(-2, 0, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(2, -4, 7, 5);
+  }
+  ctx.restore();
+}
+
+function drawHUD() {
+  // Top Arcade Status Bar
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(0, 0, W, HUD_HEIGHT);
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(0, HUD_HEIGHT - 3, W, 3);
+
+  const shift = SHIFTS[state.shiftIndex];
+
+  // 1. Shift Badge & Score
+  ctx.textAlign = 'left';
+  ctx.font = '10px "Press Start 2P", monospace';
+  ctx.fillStyle = shift.badge;
+  ctx.fillText(shift.title, 16, 24);
+
+  ctx.font = '16px "Press Start 2P", monospace';
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillText(`SCORE ${String(Math.floor(state.score)).padStart(5, '0')}`, 16, 54);
+
+  if (state.combo > 1) {
+    ctx.font = '10px "Press Start 2P", monospace';
+    ctx.fillStyle = '#34d399';
+    ctx.fillText(`${state.combo}x!`, 235, 53);
+  }
+
+  // 2. Guest Satisfaction (5-Star Rating)
+  ctx.textAlign = 'center';
+  ctx.font = '9px "Press Start 2P", monospace';
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText("GUEST RATING", W / 2 - 20, 22);
+
+  const fullStars = Math.floor(state.stars);
+  const halfStar = (state.stars - fullStars) >= 0.5;
+  let starStr = '';
+  for (let i = 0; i < 5; i++) {
+    if (i < fullStars) starStr += '★';
+    else if (i === fullStars && halfStar) starStr += '⯪';
+    else starStr += '☆';
+  }
+  ctx.font = '18px monospace';
+  ctx.fillStyle = state.stars <= 1.5 ? '#ef4444' : '#facc15';
+  ctx.fillText(starStr, W / 2 - 20, 52);
+
+  // 3. Single Clean Hospitality Supply Stack Counter
+  const bx = W - 266;
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(bx, 10, 248, 56);
+  ctx.strokeStyle = state.supplies <= 2 ? '#ef4444' : '#38bdf8';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(bx, 10, 248, 56);
+
+  ctx.textAlign = 'left';
+  ctx.font = '9px "Press Start 2P", monospace';
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillText("SUPPLY STACK", bx + 12, 28);
+
+  // Visual stack blocks (12 slots) + numeric readout
+  for (let i = 0; i < state.maxSupplies; i++) {
+    ctx.fillStyle = i < state.supplies ? '#34d399' : '#0f172a';
+    ctx.fillRect(bx + 12 + i * 13, 38, 10, 18);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 12 + i * 13, 38, 10, 18);
+  }
+
+  ctx.textAlign = 'right';
+  ctx.font = '11px "Press Start 2P", monospace';
+  ctx.fillStyle = state.supplies === 0 ? '#ef4444' : '#ffffff';
+  ctx.fillText(`${state.supplies}/${state.maxSupplies}`, bx + 238, 52);
+}
+
+// ==========================================
+// 8. ANIMATION LOOP & INPUT HANDLERS
+// ==========================================
+function gameLoop(timestamp) {
+  if (!lastTime) lastTime = timestamp;
+  const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+  lastTime = timestamp;
+
+  update(dt);
+  draw();
+
+  requestAnimationFrame(gameLoop);
+}
+
+function toggleBossPause() {
+  if (gameState === 'PLAYING') {
+    gameState = 'PAUSED';
+    document.getElementById('bossOverlay').classList.remove('hidden');
+  } else if (gameState === 'PAUSED') {
+    gameState = 'PLAYING';
+    lastTime = performance.now();
+    document.getElementById('bossOverlay').classList.add('hidden');
+  }
+}
+
+function toggleMute() {
+  sfx.muted = !sfx.muted;
+  document.getElementById('muteTitleBtn').textContent = sfx.muted ? '🔇 SFX: OFF' : '🔊 SFX: ON';
+  document.getElementById('btnMute').textContent = sfx.muted ? '🔇' : '🔊';
+}
+
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+
+  if (e.code === 'Escape' || e.code === 'KeyP') {
+    e.preventDefault();
+    toggleBossPause();
+    return;
+  }
+
+  if (e.code === 'KeyM') {
+    toggleMute();
+    return;
+  }
+
+  if (gameState !== 'PLAYING') return;
+
+  if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+    e.preventDefault();
+    moveLane(-1);
+  } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+    e.preventDefault();
+    moveLane(1);
+  } else if (e.code === 'Space' || e.code === 'KeyZ' || e.code === 'Enter') {
+    e.preventDefault();
+    performUniversalAction();
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+});
+
+// Auto-pause Boss Key when switching browser tabs at the front desk!
+window.addEventListener('blur', () => {
+  if (gameState === 'PLAYING') {
+    toggleBossPause();
+  }
+});
+
+// Canvas Click / Tap to aim & throw directly!
+canvas.addEventListener('pointerdown', (e) => {
+  if (gameState !== 'PLAYING') return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleY = H / rect.height;
+  const clickY = (e.clientY - rect.top) * scaleY;
+
+  if (clickY < CARPET_TOP) {
+    performUniversalAction('TOP');
+  } else if (clickY > CARPET_BOTTOM) {
+    performUniversalAction('BOT');
+  } else {
+    performUniversalAction();
+  }
+});
+
+// UI Button Bindings
+document.getElementById('startBtn').addEventListener('click', () => {
+  sfx.init();
+  resetGame();
+  gameState = 'PLAYING';
+  document.getElementById('titleScreen').classList.add('hidden');
+});
+
+document.getElementById('restartBtn').addEventListener('click', () => {
+  resetGame();
+  gameState = 'PLAYING';
+  document.getElementById('gameOverScreen').classList.add('hidden');
+});
+
+document.getElementById('resumeBtn').addEventListener('click', toggleBossPause);
+document.getElementById('btnBoss').addEventListener('click', toggleBossPause);
+document.getElementById('muteTitleBtn').addEventListener('click', toggleMute);
+document.getElementById('btnMute').addEventListener('click', toggleMute);
+
+document.getElementById('btnUp').addEventListener('click', () => moveLane(-1));
+document.getElementById('btnDown').addEventListener('click', () => moveLane(1));
+document.getElementById('btnThrow').addEventListener('click', () => performUniversalAction());
+
+document.getElementById('saveScoreBtn').addEventListener('click', () => {
+  const initials = document.getElementById('initialsInput').value;
+  saveHighScore(initials, state.score);
+  document.getElementById('newHighScoreBox').classList.add('hidden');
+});
+
+// Initialize on window load
+window.onload = function () {
+  renderHighScores();
+  resetGame();
+  requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
